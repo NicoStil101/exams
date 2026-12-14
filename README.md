@@ -1,4 +1,4 @@
-# Exam Prep
+# Informatik
 
 Randomized exam practice exercises with deterministic worked solutions,
 organized by subject: **Algorithms**, **Operating Systems**, **Linear Algebra**.
@@ -29,6 +29,10 @@ exam-prep/
       paging_single_level.py       # single-level page table address translation
     algorithms/                    # (exercises to be added)
     linear_algebra/                # (exercises to be added)
+    signal_theory/
+      signal_utils.py              # piecewise-linear signals: transforms + SVG plots
+      signal_transformation.py     # sketch A*x(at+b): shift, scale, mirror
+      signal_operations.py         # window with u(t), Dirac sifting, sampling x[n]
   web/
     app.py                         # Flask app: overview + exercise pages + JSON API
     templates/

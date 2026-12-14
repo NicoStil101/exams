@@ -20,6 +20,8 @@ from linear_algebra import (
     singular_value_decomposition,
 )
 from algorithms import heapsort, red_black_tree, mst_weight, dijkstra, bellman_ford
+from databases import extendible_hashing, sql_trainer
+from signal_theory import signal_operations, signal_transformation
 
 CATEGORIES: dict[str, dict] = {
     "operating-system": {
@@ -123,19 +125,37 @@ CATEGORIES: dict[str, dict] = {
             },
         },
     },
-    "robot-control": {
-        "label": "Einführung in die Roboterregelung",
+    "signal-theory": {
+        "label": "Signaltheorie",
         "semester": "26w",
-        "icon": "bot",
+        "icon": "audio-waveform",
         "tools": [],
-        "exercises": {},
+        "exercises": {
+            signal_transformation.EXERCISE_ID: {
+                "label": signal_transformation.TITLE,
+                "module": signal_transformation,
+            },
+            signal_operations.EXERCISE_ID: {
+                "label": signal_operations.TITLE,
+                "module": signal_operations,
+            },
+        },
     },
     "databases": {
         "label": "Grundlagen Datenbanken",
         "semester": "26w",
         "icon": "database",
-        "tools": [],
-        "exercises": {},
+        "tools": [
+            {"label": "SQL-Trainer", "endpoint": "sql_trainer_page", "icon": "terminal"},
+        ],
+        "exercises": {
+            extendible_hashing.EXERCISE_ID: {
+                "label": extendible_hashing.TITLE,
+                "module": extendible_hashing,
+            },
+        },
+        # tools that record right/wrong attempts on the progress dashboard
+        "tracked": {sql_trainer.EXERCISE_ID: sql_trainer.TITLE},
     },
     "it-security": {
         "label": "IT-Sicherheit",
@@ -148,13 +168,6 @@ CATEGORIES: dict[str, dict] = {
         "label": "Analysis",
         "semester": "26w",
         "icon": "chart-spline",
-        "tools": [],
-        "exercises": {},
-    },
-    "artificial-intelligence": {
-        "label": "Fundamentals of Artificial Intelligence",
-        "semester": "26w",
-        "icon": "brain",
         "tools": [],
         "exercises": {},
     },

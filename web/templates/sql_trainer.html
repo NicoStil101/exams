@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "_theme_init.html" %}
+  <title>SQL-Trainer — Informatik</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page page-wide">
+    <div class="top-links">
+      <div class="top-links-nav">
+        <a class="back-link" href="{{ url_for('subject_page', category_key='databases') }}">&larr; Grundlagen Datenbanken</a>
+      </div>
+      <div class="top-actions">
+        <a class="theme-toggle icon-link" href="{{ url_for('progress_page') }}" title="Progress" aria-label="Progress">📊</a>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+    <header class="page-header">
+      <h1>SQL-Trainer</h1>
+      <p class="subtitle">
+        Zufällige SQL-Aufgaben auf einer Mock-Datenbank. Deine Anfrage wird lokal auf einer frischen
+        SQLite-Datenbank ausgeführt und mit der Musterlösung verglichen (Spaltennamen egal,
+        Spaltenreihenfolge und Werte zählen; die Zeilenreihenfolge nur, wenn sortiert werden soll).
+      </p>
+    </header>
+
+    <div class="rbv-controls">
+      <div class="rbv-input-row">
+        <select id="sql-topic" aria-label="Thema">
+          <option value="">Alle Themen</option>
+          {% for t in topics %}<option value="{{ t.key }}">{{ t.label }}</option>{% endfor %}
+        </select>
+        <button id="sql-new-btn">Neue Aufgabe</button>
+        <span id="sql-seed" class="seed-label"></span>
+      </div>
+    </div>
+
+    <section class="sql-task">
+      <h2 class="log-panel-heading" id="sql-task-topic">Aufgabe</h2>
+      <div id="sql-prompt" class="sql-prompt"></div>
+      <details class="sql-hint"><summary>Hinweis</summary><p id="sql-hint"></p></details>
+    </section>
+
+    <div class="sql-layout">
+      <section class="rbv-tree-panel sql-editor-panel">
+        <h2 class="log-panel-heading">Deine Anfrage</h2>
+        <textarea id="sql-input" class="sql-input" spellcheck="false" autocapitalize="off"
+                  placeholder="SELECT ...&#10;FROM ...&#10;WHERE ...;"></textarea>
+        <div class="rbv-input-row sql-buttons">
+          <button id="sql-run-btn" title="Ctrl/Cmd + Enter">Ausführen</button>
+          <button id="sql-check-btn" title="Ctrl/Cmd + Shift + Enter">Prüfen</button>
+          <button id="sql-solution-btn" class="rbv-secondary">Lösung zeigen</button>
+          <span class="sql-kbd-hint">⌘/Ctrl+Enter ausführen · +Shift prüfen</span>
+        </div>
+        <div id="sql-feedback" class="sql-feedback hidden"></div>
+        <p id="sql-error" class="rbv-error"></p>
+        <div id="sql-result"></div>
+        <div id="sql-solution" class="sql-solution hidden">
+          <h2 class="log-panel-heading">Musterlösung</h2>
+          <pre><code id="sql-solution-code"></code></pre>
+          <div id="sql-solution-result"></div>
+        </div>
+      </section>
+
+      <section class="rbv-trace-panel sql-schema-panel">
+        <h2 class="log-panel-heading" id="sql-schema-title">Schema</h2>
+        <div id="sql-schema"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='sql_trainer.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

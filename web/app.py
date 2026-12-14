@@ -5,6 +5,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "generator"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "generator" / "databases"))
 
 from flask import Flask, abort, jsonify, render_template, request  # noqa: E402
 
@@ -13,6 +14,9 @@ import heap_visualizer_state  # noqa: E402
 import progress_db  # noqa: E402
 import rb_visualizer_state  # noqa: E402
 import registry  # noqa: E402
+import sql_engine  # noqa: E402
+import sql_trainer  # noqa: E402
+from sql_schemas import SCHEMAS  # noqa: E402
 import study_log_db  # noqa: E402
 
 app = Flask(__name__)
@@ -106,14 +110,16 @@ def api_progress_get():
     stats = progress_db.get_stats()
     result = []
     for category in registry.CATEGORIES.values():
-        for exercise_id, info in category["exercises"].items():
+        items = {eid: info["label"] for eid, info in category["exercises"].items()}
+        items.update(category.get("tracked", {}))
+        for exercise_id, label in items.items():
             s = stats.get(exercise_id, {"total": 0, "correct": 0, "last_attempt": None})
             total = s["total"]
             correct = s["correct"]
             result.append(
                 {
                     "id": exercise_id,
-                    "title": info["label"],
+                    "title": label,
                     "category": category["label"],
                     "total": total,
                     "correct": correct,
@@ -138,7 +144,7 @@ def _all_exercise_ids() -> set[str]:
     return {
         exercise_id
         for category in registry.CATEGORIES.values()
-        for exercise_id in category["exercises"]
+        for exercise_id in [*category["exercises"], *category.get("tracked", {})]
     }
 
 
@@ -326,6 +332,100 @@ def api_heap_delete():
 @app.route("/api/heap/reset", methods=["POST"])
 def api_heap_reset():
     return jsonify(heap_visualizer_state.reset())
+
+
+@app.route("/tools/sql-trainer")
+def sql_trainer_page():
+    return render_template("sql_trainer.html", topics=sql_trainer.topics())
+
+
+def _sql_exercise(seed: int | None, schema_id: str | None, topic: str | None) -> dict:
+    schema_id = schema_id or sql_trainer.DEFAULT_SCHEMA
+    if schema_id not in SCHEMAS:
+        abort(400)
+    return sql_trainer.generate(seed, schema_id, topic or None)
+
+
+def _sql_public(ex: dict) -> dict:
+    """Exercise as sent to the browser before solving (no reference query)."""
+    schema = SCHEMAS[ex["schema_id"]]
+    return {
+        "seed": ex["seed"],
+        "schema_id": ex["schema_id"],
+        "schema_title": ex["schema_title"],
+        "topic": ex["topic"],
+        "task_topic_label": ex["task_topic_label"],
+        "prompt": ex["prompt"],
+        "hint": ex["hint"],
+        "ordered": ex["ordered"],
+        "tables": sql_trainer.tables_for_display(schema, ex["data"]),
+    }
+
+
+def _sql_run(ex: dict, sql: str) -> dict:
+    conn = sql_engine.build_db(SCHEMAS[ex["schema_id"]], ex["data"])
+    try:
+        return sql_engine.run_query(conn, sql)
+    finally:
+        conn.close()
+
+
+def _sql_request_exercise() -> tuple[dict, str]:
+    data = request.get_json(force=True, silent=True) or {}
+    seed, sql = data.get("seed"), data.get("sql")
+    if not isinstance(seed, int) or isinstance(seed, bool) or not isinstance(sql, str):
+        abort(400)
+    return _sql_exercise(seed, data.get("schema"), data.get("topic")), sql
+
+
+def _truncate(result: dict) -> dict:
+    rows = result["rows"]
+    return {
+        "columns": result["columns"],
+        "rows": rows[: sql_engine.DISPLAY_ROWS],
+        "total_rows": len(rows),
+    }
+
+
+@app.route("/api/sql/new")
+def api_sql_new():
+    return jsonify(_sql_public(_sql_exercise(None, request.args.get("schema"), request.args.get("topic"))))
+
+
+@app.route("/api/sql/seed/<int:seed>")
+def api_sql_seed(seed):
+    return jsonify(_sql_public(_sql_exercise(seed, request.args.get("schema"), request.args.get("topic"))))
+
+
+@app.route("/api/sql/run", methods=["POST"])
+def api_sql_run():
+    ex, sql = _sql_request_exercise()
+    try:
+        return jsonify({"result": _truncate(_sql_run(ex, sql))})
+    except sql_engine.QueryError as e:
+        return jsonify({"error": str(e)})
+
+
+@app.route("/api/sql/check", methods=["POST"])
+def api_sql_check():
+    ex, sql = _sql_request_exercise()
+    try:
+        user = _sql_run(ex, sql)
+    except sql_engine.QueryError as e:
+        return jsonify({"error": str(e)})
+    verdict = sql_engine.compare(user, _sql_run(ex, ex["reference_sql"]), ex["ordered"])
+    progress_db.record_attempt(sql_trainer.EXERCISE_ID, verdict["correct"], ex["seed"])
+    return jsonify({"result": _truncate(user), "verdict": verdict})
+
+
+@app.route("/api/sql/solution", methods=["POST"])
+def api_sql_solution():
+    data = request.get_json(force=True, silent=True) or {}
+    seed = data.get("seed")
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        abort(400)
+    ex = _sql_exercise(seed, data.get("schema"), data.get("topic"))
+    return jsonify({"sql": ex["reference_sql"], "result": _truncate(_sql_run(ex, ex["reference_sql"]))})
 
 
 if __name__ == "__main__":
